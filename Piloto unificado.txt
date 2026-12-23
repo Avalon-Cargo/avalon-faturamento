@@ -1,0 +1,32 @@
+AVALON CARGO · PILOTO DE VALIDAÇÃO
+
+1. No computador Windows responsável pelo piloto, extraia o ZIP e abra “Iniciar Avalon.cmd”. O navegador abre a tela de login. Mantenha a janela do servidor aberta durante o teste. O pacote inclui o runtime para Windows x64.
+
+2. Na primeira inicialização, o servidor cria as contas anderson, fabricio e wagner, cada uma com uma senha individual. O responsável encontra o arquivo “Acessos iniciais.txt” na pasta “%LOCALAPPDATA%\Avalon Cargo\Piloto unificado”. O terminal também mostra o caminho exato. Entregue a cada pessoa apenas o seu acesso. Use “Sair” para trocar de conta no mesmo navegador.
+
+3. Anderson tem o financeiro, os indicadores e a agenda. Fabrício e Wagner trabalham na agenda. A autoria das alterações acompanha a conta autenticada. A distribuição começa com exemplos fictícios. Para usar a carteira da Avalon, Anderson acessa “Base do piloto” e seleciona as cópias de Centro de Custo, Agendamento e, opcionalmente, Fluxo de Caixa. A importação é feita uma vez no servidor. As alterações dos três acessos ficam no banco da mesma instalação.
+
+4. Para validar o fluxo no mesmo computador, use perfis separados do navegador ou use “Sair” entre os testes. Fabrício cadastra a viagem e um adicional. Wagner marca a entrega e finaliza. Anderson encontra a viagem em “Preparar do Agendamento”, confere e fatura. Na agenda, o operacional passa a ver a referência da fatura.
+
+ACESSO POR OUTROS COMPUTADORES E PELO CELULAR
+
+O endereço inicial http://127.0.0.1:4317 atende o próprio computador. Para os três aparelhos usarem o mesmo banco, a equipe de TI disponibiliza uma única instalação por um endereço HTTPS acessível a todos. Configuração para o responsável:
+
+• Com proxy HTTPS, configure AVALON_ORIGEM com o endereço completo (por exemplo https://avalon.interno.exemplo). Mantenha AVALON_HOST=127.0.0.1 e encaminhe o proxy para a porta 4317 preservando o Host público.
+• Com HTTPS direto no Node, configure AVALON_HOST para o endereço de rede do servidor, AVALON_ORIGEM para a URL completa do certificado, AVALON_CERT e AVALON_CHAVE para os caminhos dos arquivos PEM. AVALON_PORTA pode alterar a porta padrão.
+• Feche a instância local antes de reiniciar com outra configuração. Encaminhe a mesma URL e as credenciais individuais à equipe. Iniciar o ZIP em três computadores criaria três instalações independentes.
+
+O histórico é mantido em avalon.sqlite no computador do servidor. A pasta pode ser definida por AVALON_DADOS. Para copiar a instalação com os dados, pare o serviço antes de copiar a pasta de dados. O banco da aplicação é compartilhado; Bsoft, Bradesco e envio de e-mail continuam simulados.
+ 
+RETESTE DO FLUXO · 22 DE DEZEMBRO
+ 
+Se já usaram esta instalação, fechem a janela do servidor anterior e extraiam a nova versão em outra pasta. Iniciem no mesmo computador, com o mesmo usuário Windows e a mesma pasta de dados. Os acessos existentes e os lançamentos continuam disponíveis. Usem uma cópia de teste da carteira.
+ 
+1. Fabrício cadastra um booking com dois contêineres, informa fretes diferentes e finaliza as viagens. Anderson abre Faturamento e escolhe Preparar do Agendamento. Confere frete, custos, imposto previsto, valor a cobrar e margem.
+2. Com a ficha já preparada, Wagner abre a viagem e lança uma estadia de R$ 300. Anderson confere a nova margem e procura o tipo, o responsável, a data e a observação do lançamento.
+3. Na ficha, Anderson escolhe Pedir ajuste. Wagner localiza Pedidos de Anderson na agenda e responde pela própria conta. Anderson verifica a resposta e libera a cobrança. A emissão e o envio do teste são simulados.
+4. Depois do envio, Wagner lança um custo complementar na mesma viagem. Anderson verifica o novo resultado interno e o valor que já havia sido enviado ao cliente.
+5. Anderson abre Fechamento, confere as pendências de todos os meses e seleciona Faturadas sem referência. Em uma viagem conhecida, confere os documentos, confirma a fatura e abre o vínculo nos dois sentidos.
+6. Em Dar feedback sobre a ficha, Anderson registra a referência do booking, o que tentou fazer, o resultado esperado e o que apareceu. Baixar feedback gera o arquivo que pode encaminhar ao Wendel. Fabrício e Wagner usam Dar feedback sobre a agenda na própria conta. Os comentários dos três saem juntos no arquivo baixado pelo Anderson.
+
+Para o aceite, usem dados de teste e confirmem juntos se conseguem explicar uma cobrança e resolver uma pendência dentro da ferramenta.

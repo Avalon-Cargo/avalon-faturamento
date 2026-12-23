@@ -1,0 +1,17 @@
+{
+  "framework": null,
+  "buildCommand": "node scripts/build-homologacao.cjs",
+  "outputDirectory": "public-hml",
+  "functions": {
+    "api/servidor.js": {
+      "includeFiles": "{servidor-build/**,piloto-sessao.js}",
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/:path*",
+      "destination": "/api/servidor?__avalon_path=:path*"
+    }
+  ]
+}

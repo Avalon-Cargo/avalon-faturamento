@@ -1,0 +1,23 @@
+{
+  "name": "avalon-faturamento",
+  "version": "0.2.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "node preparar.cjs",
+    "start": "node piloto-servidor.cjs",
+    "test": "node --test --experimental-test-isolation=none centro-modelo.test.cjs gestao-modelo.test.cjs fluxo-faturamento.test.cjs piloto-banco.test.cjs tests/concorrencia.test.cjs tests/postgres.test.cjs",
+    "test:aceite": "playwright test --config tests/playwright.config.cjs",
+    "build:homologacao": "node scripts/build-homologacao.cjs",
+    "test:homologacao": "playwright test --config tests/playwright-postgres.cjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.16",
+    "@playwright/test": "1.65.1"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}
