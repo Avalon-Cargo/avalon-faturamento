@@ -2,12 +2,12 @@
 
 ## Destinos
 
-O proprietário dos três serviços é a Avalon. O GitHub é a organização `Avalon-Cargo`. O Supabase é a organização `wytczqjasfbifjcbnigb`. Verifique o proprietário do time Vercel antes de criar o projeto. Use um repositório privado dedicado, por exemplo `Avalon-Cargo/avalon-faturamento`, e um projeto de homologação dedicado, por exemplo `avalon-financeiro-hml`. O projeto Supabase pausado mostrado pelo cliente e o repositório comercial público são recursos separados.
+O código da homologação está no repositório privado `Avalon-Cargo/avalon-faturamento`. O projeto [avalon-financeiro-hml](https://supabase.com/dashboard/project/ryvaqjpngvjnpkovncbs) fica na organização Avalon Cargo, em São Paulo. A instalação usa o esquema privado `avalon_hml`. Mantenha o projeto antigo da Avalon separado. A hospedagem da aplicação deve ficar no time da Avalon.
 
 ## Banco e identidade
 
 1. No projeto de homologação, aplique **db/homologacao.sql** com a conta administradora. O arquivo é transacional e pode ser reaplicado. Cria o esquema privado `avalon_hml`, o papel de grupo `avalon_hml_app`, as permissões e a base fictícia inicial. A API do navegador deve continuar sem acesso direto a esse esquema.
-2. No gerenciador seguro da Avalon, gere uma senha exclusiva e crie um login PostgreSQL dedicado (por exemplo `avalon_hml_runtime`) com `LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`. Conceda `avalon_hml_app` a esse login. Use uma conexão TLS do pooler do próprio projeto e, se a cadeia precisar, o certificado CA fornecido pelo painel. No formato do pooler, substitua apenas o nome do papel e sua senha, preservando o sufixo da referência do projeto. Credenciais administrativas servem apenas para provisionamento.
+2. Aplique **db/servidor-supabase.sql** no mesmo projeto com o Vault ativo. O script cria três índices e gera uma credencial aleatória para o login PostgreSQL `avalon_hml_runtime`, que herda os privilégios do grupo `avalon_hml_app`. A senha fica no Vault sob o nome `avalon_hml_runtime_password`. O servidor recebe a conexão por variável protegida e não lê o Vault. Use a conexão TLS do pooler do projeto e a CA fornecida pelo painel. Preserve o sufixo da referência do projeto no nome do login do pooler. A conexão direta requer acesso IPv6.
 3. No Supabase Auth, confira os três endereços e os UUIDs das contas de teste autorizadas pela Avalon. Anderson recebe o perfil financeiro. Fabrício e Wagner recebem o perfil operacional. Execute o comando abaixo com a conta administradora no projeto de homologação, após substituir os três marcadores pelos UUIDs conferidos. A operação busca os e-mails no Auth, exige contas distintas e confirmadas e preserva os vínculos existentes. Qualquer divergência cancela a operação inteira. Não coloque os dados de acesso no repositório. Entregue os acessos individualmente pelo canal acordado.
 
    ```sql
@@ -21,6 +21,10 @@ O proprietário dos três serviços é a Avalon. O GitHub é a organização `Av
 
 4. O servidor valida a senha via Auth e o UUID contra a associação privada. O token da sessão do aplicativo é individual, expira em oito horas e seu identificador é armazenado no banco. O desligamento de um usuário requer revogar também as sessões da aplicação. Viagens, lançamentos, fichas, anexos e feedbacks persistem no PostgreSQL. Os anexos desta revisão estão na tabela privada `avalon_hml.anexos`.
 5. Valide que o login de runtime consegue ler uma base e operar seus eventos, que não pode alterar membros e que `anon` e `authenticated` não têm acesso às tabelas privadas. Execute os advisors do projeto e registre as pendências que se aplicam à homologação.
+
+## Contas de homologação
+
+As três contas fictícias do Auth têm senhas independentes no Vault, com prefixo `avalon_hml_teste_` seguido do login. Use apenas dados fictícios. A conta de banco é exclusiva do servidor. Compartilhe apenas a senha individual de cada participante por canal privado. Para trocar uma identidade, encerre as sessões daquele login, desative a conta de teste e revise o vínculo com a nova identidade verificada. A função de vínculo recusa substituições automáticas. Não use essas contas em produção.
 
 ## Aplicação
 
@@ -39,6 +43,10 @@ Configure nos segredos do ambiente correspondente:
 A URL PostgreSQL é segredo. Não coloque a chave de serviço ou a senha administrativa no frontend. A integração Git da Vercel pode exigir que o admin libere o novo repositório privado para o GitHub App. Caso a implantação peça mudança de plano ou gere cobrança, confirme com Wendel antes.
 
 ## Aceite
+
+Em 23/12/2026 o servidor HTTP local usou PostgreSQL e Auth do projeto de homologação, com dados fictícios. Os quatro testes de navegador cobriram a operação entre três sessões, o fechamento e a exportação, as permissões e os anexos, além do lote simulado. Um novo processo consultou a ficha, os onze eventos e o feedback após a parada do servidor. O teste de importação executou o leitor das três planilhas no servidor e comprovou a reutilização da base com uma cópia renomeada. As duas bases temporárias foram removidas, as sessões da aplicação foram encerradas e a demonstração inicial voltou a ser a base ativa.
+
+O endereço HTTPS compartilhado requer validação própria após o deploy. Refaça o fluxo de forma manual na primeira publicação. Confira o cookie seguro, a origem, o limite dos arquivos e a persistência ao substituir uma instância. As contas de teste devem permanecer restritas à homologação.
 
 Use `npm ci`, `npm test`, `npm run build:homologacao` e `npm run test:homologacao` no checkout local ou na CI. O último comando sobe uma base temporária PostgreSQL pelo PGlite, um provedor de login fictício e três sessões de navegador. Para Chromium na CI use `npx playwright install --with-deps chromium` e `AVALON_BROWSER=chromium`. Os testes locais não acessam a Supabase nem a Vercel da Avalon.
 
