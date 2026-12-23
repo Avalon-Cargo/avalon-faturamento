@@ -60,6 +60,13 @@ function openPostgres(pool,authenticate){
   const install=(payload,title,expected)=>tx(async c=>{
     await checkActive(c,expected,true);
     const id=digest(JSON.stringify(payload)).slice(0,32);
+    // Conserve a base, os vínculos e o histórico quando só mudou o nome ou a embalagem do XLSX.
+    if(payload.agendaId){
+      const previous=await first(c,`SELECT id FROM avalon_hml.bases
+        WHERE dados ? 'agendaId' AND dados - 'nome' - 'agendaId' = $1::jsonb - 'nome' - 'agendaId'
+        ORDER BY (id=$2) DESC, (id=$3) DESC, criada DESC LIMIT 1`,[payload,expected,id]);
+      if(previous){await selectBase(c,previous.id);return previous.id;}
+    }
     await c.query('INSERT INTO '+table+'bases(id,titulo,dados) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[id,title,payload]);
     await selectBase(c,id);return id;
   });

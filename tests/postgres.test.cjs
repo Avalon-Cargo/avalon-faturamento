@@ -1,7 +1,27 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
-const {localPool}=require('./postgres-local.cjs');
+const {localPool,authDeTeste}=require('./postgres-local.cjs');
 const {openPostgres}=require('../db/postgres.cjs');
+test('Vínculos do Auth são atômicos, restritos e reaplicáveis sem trocar identidades',async t=>{
+  const pool=await localPool('memory://');
+  t.after(()=>pool.close());
+  const ids=Array.from({length:4},()=>crypto.randomUUID());
+  await authDeTeste(pool,ids.map((id,i)=>['teste-'+i+'@example.invalid',{id}]));
+  const link=(a,b,c)=>pool.query('SELECT avalon_hml.vincular_equipe(anderson=>$1,fabricio=>$2,wagner=>$3)',[a,b,c]);
+  await assert.rejects(link(ids[0],ids[1],ids[1]),/distintas/);
+  await pool.query('UPDATE auth.users SET email_confirmed_at=NULL WHERE id=$1',[ids[2]]);
+  await assert.rejects(link(...ids),/confirmado/);
+  assert.equal((await pool.query('SELECT login FROM avalon_hml.membros')).rows.length,0);
+  await pool.query('UPDATE auth.users SET email_confirmed_at=now() WHERE id=$1',[ids[2]]);
+  await link(...ids);
+  await link(...ids);
+  await assert.rejects(link(ids[3],ids[1],ids[2]),/divergente/);
+  await pool.query('SET ROLE avalon_hml_app');
+  await assert.rejects(link(...ids),/permission denied/);
+  const people=await pool.query('SELECT auth_id,perfil FROM avalon_hml.membros ORDER BY login');
+  assert.deepEqual(people.rows.map(r=>r.auth_id),ids.slice(0,3));
+  assert.deepEqual(people.rows.map(r=>r.perfil),['financeiro','operacional','operacional']);
+});
 test('PostgreSQL preserva dados entre instâncias e resolve gravações concorrentes da agenda e do financeiro',async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'avalon-postgres-'));
   let pool=await localPool(dir);

@@ -19,4 +19,14 @@ async function localPool(dir){
   }
   return {engine,connect,query,close:()=>engine.close()};
 }
-module.exports={localPool};
+// Somente no motor PostgreSQL descartável de teste.
+async function authDeTeste(pool,accounts){
+  await pool.query('CREATE SCHEMA auth');
+  await pool.query(`CREATE TABLE auth.users(
+    id uuid PRIMARY KEY, email text, email_confirmed_at timestamptz DEFAULT now(),
+    deleted_at timestamptz, banned_until timestamptz)`);
+  for(const [email,account] of accounts){
+    await pool.query('INSERT INTO auth.users(id,email) VALUES($1,$2)',[account.id,email]);
+  }
+}
+module.exports={localPool,authDeTeste};

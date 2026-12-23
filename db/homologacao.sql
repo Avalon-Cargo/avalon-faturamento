@@ -15,6 +15,41 @@ CREATE TABLE IF NOT EXISTS avalon_hml.membros (
   email text NOT NULL UNIQUE,
   perfil text NOT NULL CHECK ((login='anderson' AND perfil='financeiro') OR (login IN ('fabricio','wagner') AND perfil='operacional'))
 );
+-- Uso administrativo. O aplicativo não pode escolher perfis nem substituir identidades.
+CREATE OR REPLACE FUNCTION avalon_hml.vincular_equipe(anderson uuid, fabricio uuid, wagner uuid)
+RETURNS void
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog AS $$
+DECLARE
+  pessoa record;
+  endereco text;
+BEGIN
+  IF anderson IS NULL OR fabricio IS NULL OR wagner IS NULL OR
+     anderson=fabricio OR anderson=wagner OR fabricio=wagner THEN
+    RAISE EXCEPTION 'Informe três identidades distintas.';
+  END IF;
+  FOR pessoa IN
+    SELECT * FROM (VALUES
+      ('anderson',anderson,'Anderson','financeiro'),
+      ('fabricio',fabricio,'Fabrício','operacional'),
+      ('wagner',wagner,'Wagner','operacional')
+    ) AS equipe(apelido,identidade,nome,perfil)
+  LOOP
+    SELECT u.email INTO endereco FROM auth.users u
+      WHERE u.id=pessoa.identidade AND u.email_confirmed_at IS NOT NULL
+        AND u.deleted_at IS NULL AND (u.banned_until IS NULL OR u.banned_until<=now());
+    IF NULLIF(btrim(endereco),'') IS NULL THEN
+      RAISE EXCEPTION 'Confira a conta ativa e o e-mail confirmado de % no Auth.',pessoa.apelido;
+    END IF;
+    INSERT INTO avalon_hml.membros(login,auth_id,nome,email,perfil)
+      VALUES(pessoa.apelido,pessoa.identidade,pessoa.nome,endereco,pessoa.perfil)
+      ON CONFLICT DO NOTHING;
+    IF NOT EXISTS (SELECT FROM avalon_hml.membros m WHERE m.login=pessoa.apelido
+      AND m.auth_id=pessoa.identidade AND m.email=endereco AND m.perfil=pessoa.perfil) THEN
+      RAISE EXCEPTION 'Vínculo divergente para %. Revise as contas antes de continuar.',pessoa.apelido;
+    END IF;
+  END LOOP;
+END $$;
+REVOKE ALL ON FUNCTION avalon_hml.vincular_equipe(uuid,uuid,uuid) FROM PUBLIC,avalon_hml_app;
 CREATE TABLE IF NOT EXISTS avalon_hml.sessoes (
   id text PRIMARY KEY, login text NOT NULL REFERENCES avalon_hml.membros ON DELETE CASCADE, contexto text NOT NULL, expira timestamptz NOT NULL
 );

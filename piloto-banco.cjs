@@ -49,7 +49,16 @@ function open(dir){
   function pick(id){if(!sql('SELECT id FROM bases WHERE id=?').get(id))throw problem(400,'Base desconhecida.');sql("UPDATE settings SET v=? WHERE k='ativa'").run(id)}
   function install(payload,title){
     const text=JSON.stringify(payload),id=digest(text).slice(0,32);
-    tx(()=>{sql('INSERT OR IGNORE INTO bases(id,title,payload) VALUES(?,?,?)').run(id,title,text);pick(id)});return id;
+    return tx(()=>{
+      if(payload.agendaId){
+        const previous=sql(`SELECT id FROM bases WHERE json_extract(payload,'$.agendaId') IS NOT NULL
+          AND json_remove(payload,'$.nome','$.agendaId')=json_remove(?,'$.nome','$.agendaId')
+          ORDER BY (id=?) DESC,(id=?) DESC,rowid DESC LIMIT 1`).get(text,active(),id);
+        if(previous){pick(previous.id);return previous.id;}
+      }
+      sql('INSERT OR IGNORE INTO bases(id,title,payload) VALUES(?,?,?)').run(id,title,text);
+      pick(id);return id;
+    });
   }
   const bases=()=>sql('SELECT id,title FROM bases ORDER BY rowid DESC').all();
   const val=(id,k)=>sql('SELECT v AS value,rev FROM kv WHERE base=? AND k=?').get(id,k);
