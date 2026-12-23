@@ -1,0 +1,27 @@
+privado/
+*.sqlite*
+Acessos iniciais.txt
+dist/
+*.xlsx
+*.xlsm
+*.zip
+*.pdf
+*.mp4
+Anderson - *.md
+.env*
+.vercel/
+node_modules/
+docs/inventario.md
+Avalon - Roteiro de aceite*.md
+*.ogg
+*.bundle
+*.db
+*.db-*
+*.bak
+*.pem
+*.key
+*.pfx
+test-results/
+playwright-report/
+servidor-build/
+public-hml/
