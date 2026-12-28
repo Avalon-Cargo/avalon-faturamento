@@ -15,6 +15,10 @@ test('A função aceita valores ou linhas do .env e preserva a conexão TLS',()=
   const colado=Object.fromEntries(Object.entries(env).map(([nome,v])=>[nome,' '+nome+' = "'+v+'"\n']));
   assert.deepEqual(configurar(colado),env);
   assert.deepEqual(configurar({...env,AVALON_ORIGEM:'avalon.example/'}),env);
+  const vercel={...env,AVALON_ORIGEM:'invalida',VERCEL_ENV:'production',VERCEL_PROJECT_PRODUCTION_URL:'avalon-faturamento.vercel.app'};
+  assert.equal(configurar(vercel).AVALON_ORIGEM,'https://avalon-faturamento.vercel.app');
+  assert.throws(()=>configurar({...vercel,VERCEL_ENV:'preview'}),{campo:'AVALON_ORIGEM'});
+  assert.throws(()=>configurar({...vercel,VERCEL_PROJECT_PRODUCTION_URL:'outra.example'}),{campo:'AVALON_ORIGEM'});
   for(const [campo,valor] of [['AVALON_ORIGEM','http://avalon.example'],['AVALON_DATABASE_URL','invalida'],
     ['AVALON_SUPABASE_URL','https://auth.example@outro.example'],['AVALON_DATABASE_URL',env.AVALON_DATABASE_URL+'?sslmode=disable']]){
     assert.throws(()=>configurar({...env,[campo]:valor}),e=>e.campo===campo&&!e.message.includes(valor));

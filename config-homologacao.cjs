@@ -23,6 +23,11 @@ function invalida(nome,referencia=campos[nome]){
 }
 
 function configurar(env){
+  // Em produção, fixe a origem pelo domínio confirmado pela plataforma.
+  // Nunca use o Host enviado pelo navegador para validar a própria requisição.
+  if(env.VERCEL_ENV==='production'&&env.VERCEL_PROJECT_PRODUCTION_URL==='avalon-faturamento.vercel.app'){
+    env={...env,AVALON_ORIGEM:'https://avalon-faturamento.vercel.app'};
+  }
   const valores={};
   for(const nome of Object.keys(campos)){
     valores[nome]=ler(env,nome);
