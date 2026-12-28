@@ -2,6 +2,24 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
 const {localPool,authDeTeste}=require('./postgres-local.cjs');
 const {openPostgres}=require('../db/postgres.cjs');
+const {configurar}=require('../config-homologacao.cjs');
+test('A função aceita valores ou linhas do .env e preserva a conexão TLS',()=>{
+  const env={
+    AVALON_ORIGEM:'https://avalon.example',
+    AVALON_SUPABASE_URL:'https://auth.example',
+    AVALON_DATABASE_URL:'postgres://teste:abc%40xyz@db.example:6543/postgres',
+    AVALON_SUPABASE_PUBLISHABLE_KEY:'chave-ficticia',
+    AVALON_DATABASE_CA:'linha1\\nlinha2'
+  };
+  assert.deepEqual(configurar(env),env);
+  const colado=Object.fromEntries(Object.entries(env).map(([nome,v])=>[nome,' '+nome+' = "'+v+'"\n']));
+  assert.deepEqual(configurar(colado),env);
+  assert.deepEqual(configurar({...env,AVALON_ORIGEM:'avalon.example/'}),env);
+  for(const [campo,valor] of [['AVALON_ORIGEM','http://avalon.example'],['AVALON_DATABASE_URL','invalida'],
+    ['AVALON_SUPABASE_URL','https://auth.example@outro.example'],['AVALON_DATABASE_URL',env.AVALON_DATABASE_URL+'?sslmode=disable']]){
+    assert.throws(()=>configurar({...env,[campo]:valor}),e=>e.campo===campo&&!e.message.includes(valor));
+  }
+});
 test('Vínculos do Auth são atômicos, restritos e reaplicáveis sem trocar identidades',async t=>{
   const pool=await localPool('memory://');
   t.after(()=>pool.close());
