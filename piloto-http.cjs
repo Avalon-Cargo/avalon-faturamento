@@ -37,7 +37,24 @@ async function page(user,id){
     .replace('</head>',()=>accountStyle+'<script type="application/json" id="sessao-avalon">'+jsonHtml(boot)+'</script><script>'+bridge+'</script></head>')
     .replace('Operacional · piloto local','Agenda operacional');
 }
-const body=async(req,max)=>{const chunks=[];let n=0;for await(const data of req){n+=data.length;if(n>Math.min(max,maxRequestBytes))throw problem(413,'Arquivo muito grande para o piloto.');chunks.push(data)}return Buffer.concat(chunks)};
+// A Vercel pode reproduzir o corpo já lido por meio dos eventos data e end.
+// Use os bytes originais também para anexos e formulários multipart.
+function body(req,max){
+  return new Promise((resolve,reject)=>{
+    const chunks=[],limite=Math.min(max,maxRequestBytes);
+    let tamanho=0;
+    req.once('error',reject);
+    req.once('aborted',()=>reject(problem(400,'Envio interrompido.')));
+    req.on('data',data=>{
+      if(tamanho>limite)return;
+      const bytes=Buffer.isBuffer(data)?data:Buffer.from(data);
+      tamanho+=bytes.length;
+      if(tamanho>limite)return reject(problem(413,'Arquivo muito grande para o piloto.'));
+      chunks.push(bytes);
+    });
+    req.on('end',()=>{if(tamanho<=limite)resolve(Buffer.concat(chunks,tamanho))});
+  });
+}
 const attempts=new Map();
 function limit(key){const now=Date.now();if(attempts.size>1000)for(const [k,v] of attempts)if(v.until<now)attempts.delete(k);
   const x=attempts.get(key);if(x?.until>now&&x.n>=12)throw problem(429,'Aguarde alguns minutos antes de tentar novamente.');
@@ -60,7 +77,7 @@ async function route(req,res){
   if(get&&p==='/')return html(user?await page(user,await db.active()):signin());
   if(post&&p==='/entrar'){
     const form=new URLSearchParams((await body(req,8192)).toString()),id=String(form.get('login')||'').trim().toLowerCase(),password=form.get('password')||'';
-    const key=req.socket.remoteAddress+'|'+(['anderson','fabricio','wagner'].includes(id)?id:'desconhecido');limit(key);
+    const key=(req.socket?.remoteAddress||'local')+'|'+(['anderson','fabricio','wagner'].includes(id)?id:'desconhecido');limit(key);
     const pass=await db.login(id,password);if(!pass)return html(signin('Confira o usuário e a senha.'),401);attempts.delete(key);if(user)await db.logout(token);
     res.setHeader('Set-Cookie',cookie(pass,28800));return jump();
   }
@@ -104,7 +121,22 @@ async function route(req,res){
   if(get&&/^\/api\/anexos\/[a-f0-9-]{36}$/.test(p)){finance();const data=await db.file(id,p.slice('/api/anexos/'.length));if(!data)throw problem(404,'Anexo não encontrado.');return send(200,'application/octet-stream',Buffer.from(data))}
   throw problem(404,'Página indisponível.');
 }
-const handler=(req,res)=>route(req,res).catch(e=>{if(!res.headersSent){res.writeHead(e.status||500,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify({message:e.status?e.message:'Não foi possível processar a solicitação.'}))}else res.end()});
+const handler=(req,res)=>route(req,res).catch(e=>{
+  if(res.headersSent)return res.end();
+  const status=e.status||500;
+  const retorno={message:e.status?e.message:'Não foi possível processar a solicitação.'};
+  if(!e.status){
+    const codigo=String(e.code||e.cause?.code||'');
+    if(/CERT|SSL|ISSUER|TLS/.test(codigo))retorno.referencia='HML-11';
+    else if(/^(ENOTFOUND|EAI_AGAIN|ECONN|ETIMEDOUT|ENETUNREACH)/.test(codigo))retorno.referencia='HML-12';
+    else if(/^[0-9A-Z]{5}$/.test(codigo))retorno.referencia='HML-13';
+    else if(e instanceof TypeError)retorno.referencia='HML-14';
+    else retorno.referencia='HML-15';
+    console.error('Falha no atendimento da Avalon',{referencia:retorno.referencia,tipo:e.name,codigo});
+  }
+  res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});
+  res.end(JSON.stringify(retorno));
+});
 return {handler,importFiles};
 }
 module.exports={createApp};
